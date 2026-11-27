@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<!--
+  Short-Term Weather Nowcasting Visualizer
+  File      : index.html
+  Owner     : Sumit Pant (Team Lead & Frontend Structure)
+  Purpose   : Page structure + inline SVG chart markup.
+  Hooks     : All IDs below are used by js/app.js (Tanishka).
+              All classes below are styled in css/style.css (Supriya).
+  Do NOT rename IDs/classes without telling the team.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Short-Term Weather Nowcasting Visualizer</title>
+  <meta name="description" content="Animated short-term weather projection with confidence band, built with HTML, CSS and vanilla JavaScript." />
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/app.js" defer></script>
+</head>
+
+<body>
+  <!-- ============ HEADER ============ -->
+  <header class="site-header">
+    <div class="brand">
+      <h1>Weather Nowcasting Visualizer</h1>
+      <p class="tagline">Watch a short-term forecast form, and see how sure it is.</p>
+    </div>
+    <p class="dataset-info" id="datasetInfo">Loading dataset…</p>
+  </header>
+
+  <main class="dashboard">
+
+    <!-- ============ CHART PANEL ============ -->
+    <section class="panel chart-panel" aria-labelledby="chartTitle">
+      <div class="panel-head">
+        <h2 id="chartTitle">Projection chart</h2>
+
+        <!-- Legend -->
+        <ul class="legend" aria-label="Chart legend">
+          <li><span class="swatch swatch-actual"></span> Actual</li>
+          <li><span class="swatch swatch-projected"></span> Projected</li>
+          <li><span class="swatch swatch-band"></span> Confidence band</li>
+        </ul>
+      </div>
+
+      <div class="chart-wrap">
+        <!-- Inline SVG chart. JS fills the empty <g> groups with paths/lines/text. -->
+        <svg id="chart" viewBox="0 0 800 400" preserveAspectRatio="xMidYMid meet"
+             role="img" aria-label="Line chart of actual and projected values with confidence band">
+
+          <!-- Plot area boundaries (JS can read these for scaling):
+               left=60, right=780, top=20, bottom=350 -->
+          <rect id="plotArea" x="60" y="20" width="720" height="330" class="plot-area" />
+
+          <!-- Grid lines (JS draws horizontal + vertical lines here) -->
+          <g id="gridLines" class="grid-lines"></g>
+
+          <!-- Axes -->
+          <g id="axes" class="axes">
+            <line id="xAxis" x1="60" y1="350" x2="780" y2="350" />
+            <line id="yAxis" x1="60" y1="20"  x2="60"  y2="350" />
+          </g>
+
+          <!-- Axis tick labels (JS fills) -->
+          <g id="xLabels" class="axis-labels x-labels"></g>
+          <g id="yLabels" class="axis-labels y-labels"></g>
+
+          <!-- Axis titles -->
+          <text id="xTitle" class="axis-title" x="420" y="390" text-anchor="middle">Time</text>
+          <text id="yTitle" class="axis-title" x="18" y="185" text-anchor="middle"
+                transform="rotate(-90 18 185)">Temperature (°C)</text>
+
+          <!-- Confidence band (translucent polygon, widens with forecast distance) -->
+          <path id="confidenceBand" class="confidence-band" d="" />
+
+          <!-- Actual recorded values -->
+          <path id="actualLine" class="line line-actual" d="" />
+
+          <!-- Projected values -->
+          <path id="projectedLine" class="line line-projected" d="" />
+
+          <!-- "Now" divider: separates history from forecast -->
+          <line id="nowLine" class="now-line" x1="0" y1="20" x2="0" y2="350" />
+          <text id="nowLabel" class="now-label" x="0" y="14" text-anchor="middle">Now</text>
+
+          <!-- Hover/selected point markers -->
+          <circle id="actualDot"    class="dot dot-actual"    r="5" cx="0" cy="0" />
+          <circle id="projectedDot" class="dot dot-projected" r="5" cx="0" cy="0" />
+        </svg>
+      </div>
+
+      <!-- ============ CONTROLS ============ -->
+      <div class="controls" role="group" aria-label="Playback and view controls">
+        <button id="playBtn" class="btn btn-primary" type="button" aria-pressed="false">Play</button>
+        <button id="resetBtn" class="btn" type="button">Reset</button>
+
+        <div class="scrubber">
+          <label for="scrubber">Timeline</label>
+          <input id="scrubber" type="range" min="0" max="100" value="0" step="1" />
+          <output id="scrubberTime" for="scrubber">--</output>
+        </div>
+
+        <div class="control-group">
+          <label for="paramSelect">Parameter</label>
+          <select id="paramSelect">
+            <option value="temperature" selected>Temperature</option>
+            <option value="humidity">Humidity</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label for="horizonSelect">Forecast ahead</label>
+          <select id="horizonSelect">
+            <option value="3">3 steps</option>
+            <option value="6" selected>6 steps</option>
+            <option value="12">12 steps</option>
+          </select>
+        </div>
+
+        <label class="toggle" for="compareToggle">
+          <input id="compareToggle" type="checkbox" checked />
+          <span>Show actual vs projected</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- ============ SIDE PANEL: READOUTS ============ -->
+    <aside class="side">
+      <section class="panel readout" aria-labelledby="readoutTitle">
+        <h2 id="readoutTitle">At selected time</h2>
+        <dl class="stats">
+          <div class="stat">
+            <dt>Time</dt>
+            <dd id="valTime">--</dd>
+          </div>
+          <div class="stat">
+            <dt>Projected</dt>
+            <dd id="valProjected">--</dd>
+          </div>
+          <div class="stat">
+            <dt>Actual</dt>
+            <dd id="valActual">--</dd>
+          </div>
+          <div class="stat">
+            <dt>Error</dt>
+            <dd id="valError">--</dd>
+          </div>
+          <div class="stat">
+            <dt>Band range</dt>
+            <dd id="valBand">--</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="panel about" aria-labelledby="aboutTitle">
+        <h2 id="aboutTitle">How the projection works</h2>
+        <ol class="steps">
+          <li>Smooth recent readings with a <strong>moving average</strong>.</li>
+          <li>Estimate the <strong>linear trend</strong> from the smoothed values.</li>
+          <li>Extend the trend forward to get the forecast points.</li>
+          <li>Build the <strong>confidence band</strong> from recent deviation, widening with distance.</li>
+        </ol>
+        <p class="note">This is simple statistics running in your browser, not a machine-learning model.</p>
+      </section>
+    </aside>
+
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="site-footer">
+    <p>GLA University · Mini Project 1 · Batch 11, Section SD · Guide: Mr. Anurag Das</p>
+    <p>Team: Sumit Pant, Supriya Chaudhary, Tanishka Parashar</p>
+  </footer>
+</body>
+</html>

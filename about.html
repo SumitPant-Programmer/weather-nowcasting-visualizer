@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>About - Weather Nowcasting Visualizer</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/common.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <h1>About the project</h1>
+      <p class="tagline">What it is, how the forecast is made, and who built it.</p>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Dashboard</a>
+      <a href="methods.html">Compare methods</a>
+      <a href="data.html">Data</a>
+      <a href="about.html">About</a>
+      <button id="themeBtn" class="btn btn-small" type="button">Dark mode</button>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="panel">
+      <h2>The problem</h2>
+      <p class="lead">Most weather apps show one predicted number for the next few hours. They do not say how sure that number is, or how it was worked out, so forecasting stays a black box for anyone learning it.</p>
+      <p class="lead">Nowcasting means forecasting only a few hours ahead. This project turns that into something you can watch: the forecast moves through time, a shaded band shows the uncertainty, and a timeline slider lets you compare the forecast with what really happened.</p>
+    </section>
+
+    <section class="panel">
+      <h2>How the forecast is made</h2>
+      <div class="card-grid">
+        <article class="card">
+          <h3>1. Smooth</h3>
+          <p>Each reading is replaced by the average of itself and the two before it. This removes small random jumps.</p>
+          <code>smooth[i] = (x[i] + x[i-1] + x[i-2]) / 3</code>
+        </article>
+        <article class="card">
+          <h3>2. Find the trend</h3>
+          <p>A straight line is fitted through the last 4 smoothed values (least squares). Its slope says how fast the value is rising or falling per step.</p>
+          <code>slope = Σ(x−x̄)(y−ȳ) / Σ(x−x̄)²</code>
+        </article>
+        <article class="card">
+          <h3>3. Project</h3>
+          <p>Starting from the latest real reading, the trend is added step by step. It fades by 0.8 each step, because weather does not keep rising forever.</p>
+          <code>forecast[k] = now_value + slope × (0.8 + 0.8² + … + 0.8^k)</code>
+        </article>
+        <article class="card">
+          <h3>4. Show the doubt</h3>
+          <p>The spread of recent readings around the trend line is measured (sigma). The band around the forecast grows with the square root of the distance ahead.</p>
+          <code>half_width[k] = 2.5 × sigma × √k</code>
+        </article>
+      </div>
+      <p class="note">This is elementary statistics running in the browser. It is not a machine-learning model.</p>
+    </section>
+
+    <section class="panel">
+      <h2>What you can do in the app</h2>
+      <ul class="rules">
+        <li><strong>Dashboard:</strong> play the animation, drag the timeline, switch parameter (temperature, humidity, wind, pressure), method and forecast length, compare projected with actual, save the chart as an image.</li>
+        <li><strong>Compare methods:</strong> see which of three methods has the lowest error on the whole timeline, and draw their forecasts side by side.</li>
+        <li><strong>Data:</strong> browse all readings, download them as CSV, or upload your own CSV or JSON file.</li>
+        <li><strong>Extras:</strong> dark mode, keyboard shortcuts, layout that works on phone and laptop.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Honest limits</h2>
+      <ul class="rules">
+        <li>The bundled data is a sample, not a live feed.</li>
+        <li>A straight-line trend cannot predict a turning point, for example the moment the afternoon temperature peaks and starts to fall. The error grows there, which is exactly why the band is drawn.</li>
+        <li>The band is a simple rule of thumb, not a formal prediction interval. The Dashboard reports how often the actual value really fell inside it.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Technology</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Tool</th><th>Used for</th></tr></thead>
+          <tbody>
+            <tr><td>HTML5</td><td>Page structure and the inline SVG chart</td></tr>
+            <tr><td>CSS3</td><td>Grid and Flexbox layout, theme, dark mode, responsive design</td></tr>
+            <tr><td>JavaScript (vanilla)</td><td>Data loading, forecasting maths, drawing, animation, upload</td></tr>
+            <tr><td>JSON</td><td>The bundled dataset</td></tr>
+            <tr><td>Git and GitHub</td><td>Version control, branches, pull requests, GitHub Pages hosting</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Team</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Name</th><th>Roll no.</th><th>Role</th></tr></thead>
+          <tbody>
+            <tr><td>Sumit Pant</td><td>2415001622</td><td>Team lead, HTML structure, SVG markup, GitHub setup and merges</td></tr>
+            <tr><td>Supriya Chaudhary</td><td>2415001627</td><td>UI/UX and CSS styling</td></tr>
+            <tr><td>Tanishka Parashar</td><td>2415001655</td><td>JavaScript logic, dataset, testing, documentation</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lead">Guide: Mr. Anurag Das - GLA University, Department of Computer Engineering and Applications, Batch 11, Section SD, Semester 5.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>GLA University - Mini Project 1 - Batch 11, Section SD</p>
+  </footer>
+</body>
+</html>

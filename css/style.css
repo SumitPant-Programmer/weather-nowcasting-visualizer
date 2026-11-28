@@ -1,0 +1,231 @@
+/* ==========================================================
+   Short-Term Weather Nowcasting Visualizer - style.css
+   Layout (Grid/Flexbox), colour theme, band styling, scrubber,
+   responsive rules.
+   ========================================================== */
+
+/* ---------- 1. Theme tokens ---------- */
+:root {
+  --bg: #eaf1f4;
+  --surface: #ffffff;
+  --ink: #12222d;
+  --muted: #5b6f7c;
+  --line: #d3dfe5;
+  --actual: #1d5f7a;      /* recorded values */
+  --projected: #e2552c;   /* forecast */
+  --band: rgba(226, 85, 44, 0.18);
+  --radius: 10px;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+}
+
+/* ---------- 2. Base ---------- */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: var(--font);
+  color: var(--ink);
+  background: var(--bg);
+  line-height: 1.5;
+}
+
+h1, h2 { margin: 0; line-height: 1.2; }
+h1 { font-size: 1.6rem; }
+h2 { font-size: 1.05rem; }
+
+/* ---------- 3. Header ---------- */
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 20px clamp(16px, 4vw, 40px);
+  background: var(--ink);
+  color: #fff;
+}
+.tagline { margin: 4px 0 0; color: #b6c9d4; font-size: 0.95rem; }
+.dataset-info { margin: 0; color: #b6c9d4; font-size: 0.85rem; }
+
+/* ---------- 4. Dashboard layout ---------- */
+.dashboard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  padding: 20px clamp(16px, 4vw, 40px);
+  max-width: 1280px;
+  margin: 0 auto;
+}
+.side { display: flex; flex-direction: column; gap: 20px; }
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+/* ---------- 5. Legend ---------- */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 22px; height: 4px; border-radius: 2px; }
+.swatch-actual { background: var(--actual); }
+.swatch-projected { background: var(--projected); }
+.swatch-band { height: 12px; background: var(--band); border: 1px solid var(--projected); }
+
+/* ---------- 6. SVG chart ---------- */
+.chart-wrap { width: 100%; }
+#chart { width: 100%; height: auto; display: block; }
+
+.plot-area { fill: #f7fafb; }
+.grid-lines line { stroke: var(--line); stroke-width: 1; }
+.axes line { stroke: var(--muted); stroke-width: 1.5; }
+.axis-labels text { font-size: 11px; fill: var(--muted); }
+.axis-title { font-size: 12px; fill: var(--muted); }
+
+.confidence-band {
+  fill: var(--band);
+  stroke: var(--projected);
+  stroke-opacity: 0.35;
+  stroke-width: 1;
+}
+
+.line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.line-actual { stroke: var(--actual); stroke-width: 2.5; }
+.line-projected { stroke: var(--projected); stroke-width: 3; stroke-dasharray: 8 5; }
+
+.now-line { stroke: var(--ink); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.now-label { font-size: 11px; fill: var(--ink); font-weight: 600; }
+
+.dot { stroke: #fff; stroke-width: 2; }
+.dot-actual { fill: var(--actual); }
+.dot-projected { fill: var(--projected); }
+
+/* ---------- 7. Controls ---------- */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 14px 18px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.controls label { font-size: 0.8rem; color: var(--muted); }
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 18px;
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.btn:hover { background: var(--ink); color: #fff; }
+.btn-primary { background: var(--projected); border-color: var(--projected); color: #fff; min-width: 84px; }
+.btn-primary:hover { background: #bf3f1b; border-color: #bf3f1b; }
+
+/* Scrubber */
+.scrubber {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  order: -1;
+}
+.scrubber output { font-size: 0.85rem; font-weight: 600; min-width: 96px; text-align: right; }
+
+input[type="range"] {
+  width: 100%;
+  height: 6px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: var(--line);
+  border-radius: 3px;
+  cursor: pointer;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--projected);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px var(--projected);
+}
+input[type="range"]::-moz-range-thumb {
+  width: 16px; height: 16px;
+  border-radius: 50%;
+  background: var(--projected);
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 1px var(--projected);
+}
+
+.control-group { display: flex; flex-direction: column; gap: 4px; }
+select {
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 0.9rem !important; color: var(--ink) !important; padding-bottom: 8px; }
+.toggle input { width: 18px; height: 18px; accent-color: var(--projected); }
+
+:focus-visible { outline: 3px solid #f2a65a; outline-offset: 2px; }
+
+/* ---------- 8. Readout panel ---------- */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 12px 0 0; }
+.stat { margin: 0; }
+.stat dt { font-size: 0.8rem; color: var(--muted); }
+.stat dd { margin: 2px 0 0; font-size: 1.25rem; font-weight: 700; }
+#valProjected { color: var(--projected); }
+#valActual { color: var(--actual); }
+
+/* ---------- 9. About panel ---------- */
+.steps { margin: 10px 0; padding-left: 20px; font-size: 0.92rem; }
+.steps li { margin-bottom: 6px; }
+.note { margin: 0; font-size: 0.85rem; color: var(--muted); border-left: 3px solid var(--projected); padding-left: 10px; }
+
+/* ---------- 10. Footer ---------- */
+.site-footer {
+  padding: 16px clamp(16px, 4vw, 40px) 28px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.site-footer p { margin: 2px 0; }
+
+/* ---------- 11. Responsive ---------- */
+@media (max-width: 900px) {
+  .dashboard { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  h1 { font-size: 1.3rem; }
+  .scrubber { grid-template-columns: 1fr; }
+  .scrubber output { text-align: left; }
+  .controls .btn { flex: 1 1 40%; }
+  .control-group { flex: 1 1 40%; }
+  select { width: 100%; }
+}

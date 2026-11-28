@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Compare methods - Weather Nowcasting Visualizer</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/common.js" defer></script>
+  <script src="js/forecast.js" defer></script>
+  <script src="js/methods.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <h1>Compare methods</h1>
+      <p class="tagline">Three simple forecasting methods, tested on the same data.</p>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Dashboard</a>
+      <a href="methods.html">Compare methods</a>
+      <a href="data.html">Data</a>
+      <a href="about.html">About</a>
+      <button id="themeBtn" class="btn btn-small" type="button">Dark mode</button>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="panel">
+      <h2>Which method makes the smallest error?</h2>
+      <p class="lead">For every moment in the timeline, each method forecasts ahead and is compared with what really happened. MAE is the average size of the mistake (lower is better).</p>
+      <div class="controls controls-plain">
+        <div class="control-group">
+          <label for="mParam">Parameter</label>
+          <select id="mParam">
+            <option value="temperature" selected>Temperature</option>
+            <option value="humidity">Humidity</option>
+            <option value="wind">Wind speed</option>
+            <option value="pressure">Pressure</option>
+          </select>
+        </div>
+        <div class="control-group">
+          <label for="mHorizon">Forecast ahead</label>
+          <select id="mHorizon">
+            <option value="1">1 step</option>
+            <option value="3" selected>3 steps</option>
+            <option value="6">6 steps</option>
+            <option value="12">12 steps</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr><th>Method</th><th>MAE</th><th>RMSE</th><th>Actual inside band</th><th>Forecasts tested</th></tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+      <p id="bestMethod" class="callout">--</p>
+
+      <svg id="barChart" class="bar-chart" viewBox="0 0 800 190" role="img" aria-label="Bar chart of mean absolute error per method"></svg>
+    </section>
+
+    <section class="panel">
+      <h2>See the three forecasts side by side</h2>
+      <p class="lead">Drag the slider to choose the moment the forecast is made. The blue line is what really happened.</p>
+      <ul class="legend" aria-label="Chart legend">
+        <li><span class="swatch swatch-actual"></span> Actual</li>
+        <li><span class="swatch m-linear"></span> Moving average + linear</li>
+        <li><span class="swatch m-holt"></span> Holt's</li>
+        <li><span class="swatch m-naive"></span> Naive</li>
+      </ul>
+      <div class="scrubber scrubber-plain">
+        <label for="oNow">Forecast made at</label>
+        <input id="oNow" type="range" min="0" max="100" value="0" step="1" />
+        <output id="oTime" for="oNow">--</output>
+      </div>
+      <div class="chart-wrap">
+        <svg id="overlayChart" viewBox="0 0 800 360" role="img" aria-label="Actual values and three method forecasts">
+          <rect x="50" y="15" width="730" height="305" class="plot-area" />
+          <g id="oGrid" class="grid-lines"></g>
+          <g id="oLabels" class="axis-labels"></g>
+          <path id="oActual" class="line line-actual" d="" />
+          <g id="oForecasts"></g>
+          <line id="oNowLine" class="now-line" x1="0" y1="15" x2="0" y2="320" />
+        </svg>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>What each method does</h2>
+      <div class="card-grid">
+        <article class="card m-linear">
+          <h3>Moving average + linear trend</h3>
+          <p>Smooths the last readings, fits a straight line through them and extends it forward. This is the method used by the main dashboard.</p>
+        </article>
+        <article class="card m-holt">
+          <h3>Holt's exponential smoothing</h3>
+          <p>Keeps a running level and a running trend. Newer readings count more than older ones, so it reacts faster when the weather changes direction.</p>
+        </article>
+        <article class="card m-naive">
+          <h3>Naive</h3>
+          <p>Assumes nothing will change and repeats the latest value. It is the baseline: a method is only useful if it beats this.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>GLA University - Mini Project 1 - Batch 11, Section SD</p>
+  </footer>
+</body>
+</html>

@@ -1,130 +1,33 @@
 /* ==========================================================
-   Short-Term Weather Nowcasting Visualizer - app.js
-   Plain JavaScript. No libraries, no machine learning.
-   Sections:
-     1. Settings        4. Projection engine
-     2. State & DOM     5. Drawing (SVG)
-     3. Data loading    6. Controls & animation
+   app.js - Dashboard page (index.html)
+   Uses: Store (common.js) for data, Forecast (forecast.js) for maths.
+   Sections: 1 settings/state  2 helpers  3 drawing  4 accuracy
+             5 export PNG      6 controls, animation, keyboard
    ========================================================== */
 (function () {
   "use strict";
 
-  /* ---------- 1. SETTINGS ---------- */
+  /* ---------- 1. SETTINGS & STATE ---------- */
   var SVG_NS = "http://www.w3.org/2000/svg";
-  var PLOT = { left: 60, right: 780, top: 20, bottom: 350 }; // same as index.html
-  var MA_WINDOW = 3;     // moving-average window (readings)
-  var FIT_WINDOW = 8;    // how many recent smoothed points the trend line uses
-  var MIN_HISTORY = 8;   // earliest "now" the scrubber can go to
-  var STEP_MS = 700;     // animation speed
-  var Z = 1.64;          // band multiplier (about 90% band)
-  var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  var PARAMS = {
-    temperature: { title: "Temperature (\u00B0C)", unit: "\u00B0C" },
-    humidity: { title: "Humidity (%)", unit: "%" }
-  };
-
-  /* ---------- 2. STATE & DOM ---------- */
-  function $(id) { return document.getElementById(id); }
+  var PLOT = { left: 60, right: 780, top: 20, bottom: 350 }; // same numbers as index.html
+  var MIN_HISTORY = Forecast.MIN_HISTORY;
+  var STEP_MS = 700;                                          // animation speed
+  var PARAMS = Store.PARAMS;
 
   var state = {
     readings: [],
-    now: MIN_HISTORY,   // index of the "current" moment
-    horizon: 6,         // how many steps ahead to project
+    now: MIN_HISTORY,      // index of the "current" moment
+    horizon: 6,            // steps ahead (1 step = 1 reading, 1 hour in the sample)
     param: "temperature",
-    compare: true,      // show actual values over the forecast
+    method: "linear",
+    compare: true,         // show actual values over the forecast
     playing: false,
     timer: null
   };
 
-  /* ---------- 3. DATA LOADING ---------- */
-  // Tries data/weather.json first. If the page is opened straight from a
-  // folder (file://), browsers block fetch, so we use a built-in sample.
-  function loadData() {
-    return fetch("data/weather.json")
-      .then(function (res) {
-        if (!res.ok) { throw new Error("HTTP " + res.status); }
-        return res.json();
-      })
-      .catch(function (err) {
-        console.warn("Using built-in sample data:", err);
-        return buildFallback();
-      });
-  }
+  /* ---------- 2. HELPERS ---------- */
+  function $(id) { return document.getElementById(id); }
 
-  function buildFallback() {
-    var seed = 7;
-    function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647 - 0.5; }
-    var readings = [];
-    for (var i = 0; i < 48; i++) {
-      var h = i % 24;
-      var day = 20 + Math.floor(i / 24);
-      var wave = Math.sin((2 * Math.PI * (h - 9)) / 24);
-      readings.push({
-        time: "2026-09-" + day + "T" + (h < 10 ? "0" : "") + h + ":00",
-        temperature: +(29 + 5 * wave + rnd()).toFixed(1),
-        humidity: +(68 - 14 * wave + rnd() * 3).toFixed(1)
-      });
-    }
-    return { location: "Delhi, India (built-in sample)", interval: "1 hour", readings: readings };
-  }
-
-  // "2026-09-20T14:00" -> "20 Sep, 14:00" (no timezone maths needed)
-  function fmtTime(str) {
-    var parts = str.split("T");
-    var d = parts[0].split("-");
-    return parseInt(d[2], 10) + " " + MONTHS[parseInt(d[1], 10) - 1] + ", " + parts[1].slice(0, 5);
-  }
-
-  /* ---------- 4. PROJECTION ENGINE ---------- */
-  // Step 1: moving average. Each value becomes the mean of the last w values.
-  function movingAverage(values, w) {
-    return values.map(function (_, i) {
-      var from = Math.max(0, i - w + 1), sum = 0;
-      for (var j = from; j <= i; j++) { sum += values[j]; }
-      return sum / (i - from + 1);
-    });
-  }
-
-  // Steps 2-4: fit a line through recent smoothed values, extend it forward,
-  // and build a band from how far recent readings sit from that line.
-  function project(series, now, horizon) {
-    var smooth = movingAverage(series.slice(0, now + 1), MA_WINDOW);
-    var start = Math.max(0, now - FIT_WINDOW + 1);
-    var xs = [], ys = [], i;
-    for (i = start; i <= now; i++) { xs.push(i); ys.push(smooth[i]); }
-
-    var n = xs.length;
-    var mx = xs.reduce(function (a, b) { return a + b; }, 0) / n;
-    var my = ys.reduce(function (a, b) { return a + b; }, 0) / n;
-
-    // least-squares slope of the trend line
-    var num = 0, den = 0;
-    for (i = 0; i < n; i++) {
-      num += (xs[i] - mx) * (ys[i] - my);
-      den += (xs[i] - mx) * (xs[i] - mx);
-    }
-    var slope = den === 0 ? 0 : num / den;
-
-    // sigma = recent deviation of the real readings around the trend line
-    var sq = 0;
-    for (i = 0; i < n; i++) {
-      var diff = series[xs[i]] - (my + slope * (xs[i] - mx));
-      sq += diff * diff;
-    }
-    var sigma = Math.sqrt(sq / n);
-
-    var base = my + slope * (now - mx);               // trend value at "now"
-    var maxK = Math.min(horizon, series.length - 1 - now);
-    var points = [];
-    for (var k = 0; k <= maxK; k++) {
-      var value = base + slope * k;
-      var half = k === 0 ? 0 : Z * Math.max(sigma, 0.1) * Math.sqrt(k); // widens with k
-      points.push({ i: now + k, value: value, upper: value + half, lower: value - half });
-    }
-    return { points: points, slope: slope, sigma: sigma };
-  }
-
-  /* ---------- 5. DRAWING (SVG) ---------- */
   function make(tag, attrs, text) {
     var node = document.createElementNS(SVG_NS, tag);
     for (var key in attrs) { node.setAttribute(key, attrs[key]); }
@@ -138,73 +41,74 @@
       return (idx === 0 ? "M" : "L") + p[0].toFixed(1) + " " + p[1].toFixed(1);
     }).join(" ");
   }
+  function seriesOf(param) { return state.readings.map(function (r) { return r[param]; }); }
 
+  /* ---------- 3. DRAWING ---------- */
   function render() {
     var N = state.readings.length;
     var info = PARAMS[state.param];
-    var series = state.readings.map(function (r) { return r[state.param]; });
+    var series = seriesOf(state.param);
 
-    // --- scales (axis stays fixed while time moves) ---
+    // scales: the axis stays fixed while time moves
     var lo = Math.floor(Math.min.apply(null, series) - 1);
     var hi = Math.ceil(Math.max.apply(null, series) + 1);
     function sx(i) { return PLOT.left + (i / (N - 1)) * (PLOT.right - PLOT.left); }
     function sy(v) {
       var y = PLOT.bottom - ((v - lo) / (hi - lo)) * (PLOT.bottom - PLOT.top);
-      return Math.max(PLOT.top, Math.min(PLOT.bottom, y)); // keep inside plot
+      return Math.max(PLOT.top, Math.min(PLOT.bottom, y));
     }
 
-    // --- grid and labels ---
+    // grid and tick labels
     var grid = $("gridLines"), xl = $("xLabels"), yl = $("yLabels"), t;
     clear(grid); clear(xl); clear(yl);
-    var ticks = 5;
-    for (t = 0; t <= ticks; t++) {
-      var val = lo + ((hi - lo) * t) / ticks;
-      var y = sy(val);
+    var yTicks = 5, decimals = (hi - lo) / yTicks >= 1 ? 0 : 1;
+    for (t = 0; t <= yTicks; t++) {
+      var val = lo + ((hi - lo) * t) / yTicks, y = sy(val);
       grid.appendChild(make("line", { x1: PLOT.left, x2: PLOT.right, y1: y, y2: y }));
-      yl.appendChild(make("text", { x: PLOT.left - 8, y: y + 4, "text-anchor": "end" }, val.toFixed((hi - lo) / ticks >= 1 ? 0 : 1)));
+      yl.appendChild(make("text", { x: PLOT.left - 8, y: y + 4, "text-anchor": "end" }, val.toFixed(decimals)));
     }
-    for (t = 0; t < N; t += 6) {
-      var x = sx(t);
+    var tickStep = N <= 60 ? 6 : Math.ceil(N / 10);
+    for (t = 0; t < N; t += tickStep) {
+      var x = sx(t), stamp = state.readings[t].time;
+      var label = stamp.split("T")[1].slice(0, 2) === "00" ? Store.fmtTime(stamp).split(",")[0] : stamp.split("T")[1];
       grid.appendChild(make("line", { x1: x, x2: x, y1: PLOT.top, y2: PLOT.bottom }));
-      var parts = state.readings[t].time.split("T");
-      var label = parts[1].slice(0, 2) === "00" ? fmtTime(state.readings[t].time).split(",")[0] : parts[1].slice(0, 5);
       xl.appendChild(make("text", { x: x, y: PLOT.bottom + 18, "text-anchor": "middle" }, label));
     }
     $("yTitle").textContent = info.title;
 
-    // --- projection ---
-    var proj = project(series, state.now, state.horizon);
-    var pts = proj.points;
+    // forecast with the chosen method
+    var model = Forecast.METHODS[state.method].run(series, state.now, state.horizon);
+    var pts = model.points;
 
-    // actual line: history, plus future actual values when compare is on
+    // actual line: history, plus the "future" actual values when compare is on
     var lastActual = state.compare ? Math.min(N - 1, state.now + state.horizon) : state.now;
     var actualPts = [];
     for (var i = 0; i <= lastActual; i++) { actualPts.push([sx(i), sy(series[i])]); }
     $("actualLine").setAttribute("d", pathFrom(actualPts));
 
-    // projected line
     $("projectedLine").setAttribute("d", pathFrom(pts.map(function (p) { return [sx(p.i), sy(p.value)]; })));
 
-    // confidence band: upper edge forward, lower edge backward
+    // confidence band: upper edge forward, lower edge backward, then close
     var upper = pts.map(function (p) { return [sx(p.i), sy(p.upper)]; });
     var lower = pts.map(function (p) { return [sx(p.i), sy(p.lower)]; }).reverse();
     $("confidenceBand").setAttribute("d", pts.length > 1 ? pathFrom(upper.concat(lower)) + " Z" : "");
 
     // "Now" divider
     var nx = sx(state.now);
-    var nowLine = $("nowLine");
-    nowLine.setAttribute("x1", nx); nowLine.setAttribute("x2", nx);
+    $("nowLine").setAttribute("x1", nx);
+    $("nowLine").setAttribute("x2", nx);
     $("nowLabel").setAttribute("x", nx);
 
-    // --- readout at the forecast target (now + horizon) ---
+    // readout at the forecast target (now + horizon)
     var target = pts[pts.length - 1];
     var actualAtTarget = series[target.i];
-    var pDot = $("projectedDot"), aDot = $("actualDot");
-    pDot.setAttribute("cx", sx(target.i)); pDot.setAttribute("cy", sy(target.value));
-    aDot.setAttribute("cx", sx(target.i)); aDot.setAttribute("cy", sy(actualAtTarget));
-    aDot.style.visibility = state.compare ? "visible" : "hidden";
+    $("projectedDot").setAttribute("cx", sx(target.i));
+    $("projectedDot").setAttribute("cy", sy(target.value));
+    $("actualDot").setAttribute("cx", sx(target.i));
+    $("actualDot").setAttribute("cy", sy(actualAtTarget));
+    $("actualDot").style.visibility = state.compare ? "visible" : "hidden";
 
-    $("valTime").textContent = fmtTime(state.readings[target.i].time);
+    $("valTime").textContent = Store.fmtTime(state.readings[target.i].time);
     $("valProjected").textContent = target.value.toFixed(1) + " " + info.unit;
     $("valBand").textContent = target.lower.toFixed(1) + " to " + target.upper.toFixed(1);
     if (state.compare) {
@@ -215,13 +119,63 @@
       $("valActual").textContent = "hidden";
       $("valError").textContent = "--";
     }
+    var s = model.slope;
+    var word = Math.abs(s) < 0.05 ? "steady" : (s > 0 ? "rising" : "falling");
+    $("valTrend").textContent = (s >= 0 ? "+" : "") + s.toFixed(2) + " " + info.unit + "/step (" + word + ")";
 
-    // scrubber label shows the "now" time
     $("scrubber").value = state.now;
-    $("scrubberTime").textContent = fmtTime(state.readings[state.now].time);
+    $("scrubberTime").textContent = Store.fmtTime(state.readings[state.now].time);
   }
 
-  /* ---------- 6. CONTROLS & ANIMATION ---------- */
+  /* ---------- 4. ACCURACY OVER THE WHOLE TIMELINE ---------- */
+  function updateAccuracy() {
+    var m = Forecast.evaluate(seriesOf(state.param), state.method, state.horizon);
+    var unit = PARAMS[state.param].unit;
+    $("accMethod").textContent = Forecast.METHODS[state.method].name + ", " + state.horizon + " steps ahead";
+    $("accMae").textContent = m ? m.mae.toFixed(2) + " " + unit : "--";
+    $("accRmse").textContent = m ? m.rmse.toFixed(2) + " " + unit : "--";
+    $("accCover").textContent = m ? m.coverage.toFixed(0) + "%" : "--";
+  }
+
+  /* ---------- 5. EXPORT CHART AS PNG ---------- */
+  function exportPNG() {
+    var svg = $("chart");
+    var clone = svg.cloneNode(true);
+    var src = svg.querySelectorAll("*"), dst = clone.querySelectorAll("*");
+    var props = ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-opacity",
+                 "stroke-linejoin", "stroke-linecap", "font-size", "font-weight", "font-family", "visibility"];
+    // copy the computed look onto each element, because a standalone SVG has no stylesheet
+    for (var i = 0; i < src.length; i++) {
+      var cs = getComputedStyle(src[i]);
+      for (var j = 0; j < props.length; j++) { dst[i].style.setProperty(props[j], cs.getPropertyValue(props[j])); }
+    }
+    var bg = make("rect", { x: 0, y: 0, width: 800, height: 400 });
+    bg.style.fill = getComputedStyle(document.documentElement).getPropertyValue("--surface").trim() || "#ffffff";
+    clone.insertBefore(bg, clone.firstChild);
+    clone.setAttribute("xmlns", SVG_NS);
+    clone.setAttribute("width", 1600);
+    clone.setAttribute("height", 800);
+
+    var img = new Image();
+    img.onload = function () {
+      var canvas = document.createElement("canvas");
+      canvas.width = 1600; canvas.height = 800;
+      canvas.getContext("2d").drawImage(img, 0, 0, 1600, 800);
+      canvas.toBlob(function (blob) {
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "nowcast-chart-" + state.param + ".png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      });
+    };
+    img.onerror = function () { alert("Sorry, this browser could not export the chart image."); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone));
+  }
+
+  /* ---------- 6. CONTROLS, ANIMATION, KEYBOARD ---------- */
   function setPlaying(on) {
     state.playing = on;
     $("playBtn").textContent = on ? "Pause" : "Play";
@@ -235,6 +189,21 @@
     }
   }
 
+  function step(delta) {
+    setPlaying(false);
+    state.now = Math.max(MIN_HISTORY, Math.min(state.readings.length - 1, state.now + delta));
+    render();
+  }
+
+  // disable parameters that the loaded dataset does not have
+  function syncParamOptions() {
+    var sel = $("paramSelect");
+    Array.prototype.forEach.call(sel.options, function (o) {
+      o.disabled = !state.readings.every(function (r) { return typeof r[o.value] === "number"; });
+    });
+    if (sel.options[sel.selectedIndex].disabled) { sel.value = "temperature"; state.param = "temperature"; }
+  }
+
   function bindControls() {
     var scrub = $("scrubber");
     scrub.min = MIN_HISTORY;
@@ -242,26 +211,54 @@
     scrub.value = state.now;
 
     $("playBtn").addEventListener("click", function () { setPlaying(!state.playing); });
-    $("resetBtn").addEventListener("click", function () {
-      setPlaying(false);
-      state.now = MIN_HISTORY;
-      render();
-    });
-    scrub.addEventListener("input", function () {
-      setPlaying(false);                 // dragging freezes the view
-      state.now = parseInt(scrub.value, 10);
-      render();
-    });
-    $("paramSelect").addEventListener("change", function (e) { state.param = e.target.value; render(); });
-    $("horizonSelect").addEventListener("change", function (e) { state.horizon = parseInt(e.target.value, 10); render(); });
+    $("resetBtn").addEventListener("click", function () { setPlaying(false); state.now = MIN_HISTORY; render(); });
+    scrub.addEventListener("input", function () { setPlaying(false); state.now = parseInt(scrub.value, 10); render(); });
+    $("paramSelect").addEventListener("change", function (e) { state.param = e.target.value; render(); updateAccuracy(); });
+    $("horizonSelect").addEventListener("change", function (e) { state.horizon = parseInt(e.target.value, 10); render(); updateAccuracy(); });
+    $("methodSelect").addEventListener("change", function (e) { state.method = e.target.value; render(); updateAccuracy(); });
     $("compareToggle").addEventListener("change", function (e) { state.compare = e.target.checked; render(); });
+    $("exportBtn").addEventListener("click", exportPNG);
+  }
+
+  function bindKeys() {
+    document.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) { return; }
+      var tag = e.target.tagName, type = e.target.type;
+      if (tag === "SELECT" || tag === "TEXTAREA" || (tag === "INPUT" && type !== "range" && type !== "checkbox")) { return; }
+
+      var key = e.key.toLowerCase();
+      if (key === " ") {
+        if (tag === "BUTTON" || type === "checkbox") { return; }   // the browser already clicks these
+        e.preventDefault();
+        setPlaying(!state.playing);
+      } else if (key === "arrowright" || key === "arrowleft") {
+        if (type === "range") { return; }                           // slider moves itself
+        e.preventDefault();
+        step(key === "arrowright" ? 1 : -1);
+      } else if (key === "r") {
+        setPlaying(false); state.now = MIN_HISTORY; render();
+      } else if (key === "c") {
+        var box = $("compareToggle");
+        box.checked = !box.checked;
+        state.compare = box.checked;
+        render();
+      } else if (key === "d") {
+        Store.toggleTheme();
+      } else if (key === "e") {
+        exportPNG();
+      }
+    });
   }
 
   /* ---------- START ---------- */
-  loadData().then(function (data) {
+  Store.load().then(function (data) {
     state.readings = data.readings;
-    $("datasetInfo").textContent = data.location + " - " + data.readings.length + " readings, every " + data.interval;
+    $("datasetInfo").textContent = data.location + " - " + data.readings.length + " readings, every " + data.interval +
+      (data.custom ? " (your uploaded data)" : "");
+    syncParamOptions();
     bindControls();
+    bindKeys();
     render();
+    updateAccuracy();
   });
 })();

@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Data - Weather Nowcasting Visualizer</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <script src="js/common.js" defer></script>
+  <script src="js/data.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="brand">
+      <h1>Data</h1>
+      <p class="tagline">Browse the readings, download them, or visualize your own.</p>
+      <p class="dataset-info" id="datasetInfo">Loading dataset…</p>
+    </div>
+    <nav class="nav" aria-label="Main">
+      <a href="index.html">Dashboard</a>
+      <a href="methods.html">Compare methods</a>
+      <a href="data.html">Data</a>
+      <a href="about.html">About</a>
+      <button id="themeBtn" class="btn btn-small" type="button">Dark mode</button>
+    </nav>
+  </header>
+
+  <main class="page">
+    <section class="panel">
+      <h2>Summary</h2>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Parameter</th><th>Lowest</th><th>Highest</th><th>Average</th><th>Latest</th></tr></thead>
+          <tbody id="statsBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Use your own dataset</h2>
+      <p class="lead">Upload a CSV or JSON file and the Dashboard and Compare pages will use it. The file stays in your browser and is never sent anywhere.</p>
+      <ul class="rules">
+        <li>CSV columns: <code>time,temperature,humidity</code> (optional: <code>wind,pressure</code>)</li>
+        <li>Time format: <code>2026-09-20T14:00</code>, evenly spaced, at least 24 rows</li>
+        <li>JSON: a list of readings, or <code>{"readings": [...]}</code> with the same fields</li>
+      </ul>
+      <div class="controls controls-plain">
+        <div class="control-group">
+          <label for="fileInput">Choose a .csv or .json file</label>
+          <input id="fileInput" type="file" accept=".csv,.json,text/csv,application/json" />
+        </div>
+        <button id="downloadBtn" class="btn" type="button">Download current data (CSV)</button>
+        <button id="resetBtn" class="btn" type="button">Back to sample data</button>
+      </div>
+      <p id="uploadMsg" class="msg" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <h2>All readings</h2>
+      <div class="table-wrap scroll">
+        <table class="table">
+          <thead id="dataHead"></thead>
+          <tbody id="dataBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>GLA University - Mini Project 1 - Batch 11, Section SD</p>
+  </footer>
+</body>
+</html>
